@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Tuckaway Town</title>
+<meta name="claude:search" content="Tuckaway Town is a 3D toy-town driving game for small children. Pick a fire engine, tow truck, ambulance, bin truck, digger, snowplow, helicopter or patrol car, follow yellow arrows to rescue jobs and earn stars. A grown-up sets a play timer; when it runs out the town goes to sleep and the game locks. A kids' rescue vehicle game with parental controls.">
+<meta name="theme-color" content="#bfe3f2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2323264a'/%3E%3Cpath d='M21 6a11 11 0 1 0 5 19A12 12 0 0 1 21 6z' fill='%23ffd45e'/%3E%3C/svg%3E">
+</head>
+<body>
+<canvas id="scene" aria-label="Tuckaway Town"></canvas>
+<div id="loading" class="loading"><div class="loading-dot"></div><p>Waking Up The Town</p></div>
+
+<!-- Title -->
+<section id="title" class="screen" hidden>
+  <header class="brand">
+    <p class="kicker" id="greeting">Good Morning</p>
+    <h1 class="wordmark"><span>Tuckaway</span> <span class="wm-b">Town</span></h1>
+  </header>
+  <div class="garage-wrap">
+    <p class="pick" id="pickLine">Pick A Vehicle</p>
+    <div class="garage" id="garage"></div>
+  </div>
+  <footer class="title-foot">
+    <div class="chip"><svg class="ic star" viewBox="0 0 24 24"><path d="M12 2.6l2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.2l-5.8 3.2 1.3-6.5L2.7 9.4l6.5-.8z"/></svg><b id="titleStars">0</b><span>Stars</span></div>
+    <div class="chip" id="timeChip"></div>
+    <button class="btn btn-ghost" id="openGrown" type="button"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Grown-Ups</button>
+  </footer>
+</section>
+
+<!-- In-game HUD -->
+<div id="hud" hidden>
+  <div class="hud-top">
+    <div class="chip chip-stars"><svg class="ic star" viewBox="0 0 24 24"><path d="M12 2.6l2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.2l-5.8 3.2 1.3-6.5L2.7 9.4l6.5-.8z"/></svg><b id="starCount">0</b></div>
+    <div class="job" id="jobPill">
+      <img id="jobIcon" alt="">
+      <div class="job-text"><b id="jobTitle"></b><small id="jobHint"></small></div>
+      <i class="job-bar"><i id="jobBar"></i></i>
+    </div>
+    <div class="tools">
+      <button class="tool" id="toolWeather" type="button" aria-label="Change Weather" title="Weather"><svg class="ic" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.96A5.5 5.5 0 0 0 7.1 9.1 4.5 4.5 0 0 0 7 18z"/></svg></button>
+      <button class="tool" id="toolTime" type="button" aria-label="Day Or Night" title="Day Or Night"><svg class="ic" viewBox="0 0 24 24"><path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z"/></svg></button>
+      <button class="tool" id="toolCamera" type="button" aria-label="Change View" title="View"><svg class="ic" viewBox="0 0 24 24"><path d="M4 8.5h3l1.5-2.5h7L17 8.5h3v10H4z"/><circle cx="12" cy="13" r="3.2"/></svg></button>
+      <button class="tool" id="toolSound" type="button" aria-label="Sound" title="Sound"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg></button>
+      <button class="tool tool-home" id="toolHome" type="button" aria-label="Back To The Garage" title="Garage"><svg class="ic" viewBox="0 0 24 24"><path d="M3.5 11.5L12 4l8.5 7.5"/><path d="M6 10.5V20h12v-9.5"/></svg></button>
+    </div>
+  </div>
+  <canvas id="minimap" width="240" height="240" aria-hidden="true"></canvas>
+  <div id="toast" class="toast" aria-live="polite"></div>
+  <div class="pad pad-left">
+    <button class="key" id="btnLeft" type="button" aria-label="Steer Left"><svg class="ic" viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg></button>
+    <button class="key" id="btnRight" type="button" aria-label="Steer Right"><svg class="ic" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg></button>
+  </div>
+  <div class="pad pad-right">
+    <button class="key key-action" id="btnAction" type="button"><span id="actionLabel">Horn</span></button>
+    <div class="pad-col">
+      <button class="key key-go" id="btnGo" type="button" aria-label="Go"><span id="goLabel">Go</span></button>
+      <button class="key key-back" id="btnBack" type="button" aria-label="Reverse"><svg class="ic" viewBox="0 0 24 24"><path d="M5 9.5l7 7 7-7"/></svg></button>
+    </div>
+  </div>
+  <p class="tap-hint" id="tapHint">Tap Where You Want To Drive</p>
+</div>
+
+<!-- Asleep -->
+<section id="sleep" class="screen sleep" hidden>
+  <div class="moon" aria-hidden="true"></div>
+  <h2>The Town Is Asleep</h2>
+  <p id="sleepLine">Every Car Is Tucked In. See You In The Morning.</p>
+  <button class="btn btn-night" id="sleepGrown" type="button">Grown-Ups</button>
+</section>
+
+<!-- Grown-up check -->
+<div id="gate" class="modal" hidden>
+  <div class="card gate-card" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+    <h3 id="gateTitle">Grown-Ups Only</h3>
+    <p class="gate-q">What Is <b id="gateQ">6 × 7</b>?</p>
+    <output id="gateOut" class="gate-out" aria-live="polite"></output>
+    <div class="keypad" id="keypad"></div>
+    <button class="btn btn-ghost" id="gateCancel" type="button">Cancel</button>
+  </div>
+</div>
+
+<!-- Grown-up settings -->
+<div id="grown" class="modal" hidden>
+  <div class="card grown-card" role="dialog" aria-modal="true" aria-labelledby="grownTitle">
+    <header class="grown-head">
+      <h3 id="grownTitle">Grown-Ups</h3>
+      <button class="btn btn-primary" id="grownDone" type="button">Done</button>
+    </header>
+    <div class="grown-body">
+      <label class="field"><span>Driver's Name</span><input id="setName" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Optional"></label>
+      <div class="field"><span>Play Time</span><div class="seg" id="setPlay"></div><small id="playNote"></small></div>
+      <div class="field"><span>Then The Town Sleeps For</span><div class="seg" id="setNap"></div></div>
+      <div class="field"><span>Controls</span><div class="seg seg-tall" id="setControls"></div></div>
+      <div class="field two">
+        <div><span>Speed</span><div class="seg" id="setSpeed"></div></div>
+        <div><span>Buttons</span><div class="seg" id="setSize"></div></div>
+      </div>
+      <div class="field"><span>Vehicles In The Garage</span><div class="chips" id="setGarage"></div></div>
+      <div class="field row">
+        <button class="btn btn-teal" id="wakeBtn" type="button">Wake The Town</button>
+        <button class="btn btn-ghost" id="resetStars" type="button">Reset Stars</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

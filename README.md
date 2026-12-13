@@ -1,0 +1,92 @@
+# Tuckaway Town
+
+A 3D toy-town driving game for small kids. Pick a vehicle, follow the yellow arrows to a job, earn a star. When a grown-up's play timer runs out, the sun sets, every car shuts its eyes, and the game locks.
+
+No ads, no purchases, no accounts, no network calls. Everything runs in the browser and settings stay on the device.
+
+Working name. Own take on Mateusz Krawczyński's "Toy Town Rescue" demo.
+
+## What's In It
+
+| Vehicle | Job |
+| --- | --- |
+| Fire Engine | Spray out a smoking car or a bin fire |
+| Tow Truck | Hook a broken-down car and tow it to Fix-It Garage |
+| Ambulance | Collect a teddy with a tummy ache and drive it to Kind Care Clinic |
+| Bin Truck | Lift three bins, then tip them at the Recycling Depot |
+| Digger | Dig a rock pile off the road |
+| Snowplow | Drive over six snow piles |
+| Helicopter | Winch a kitten off a roof and fly it to Duck Pond Park |
+| Patrol Car | Flash lights so ducks can cross, or take a lost puppy home |
+
+**Grown-Ups panel** (behind a times-table question):
+
+- Driver's name, shown in greetings and praise
+- Play time: Off, 5, 10, 15, 20 or 30 minutes
+- How long the town sleeps afterwards: 30 minutes, 1 hour, or until 6 in the morning
+- Controls: **One Button** (hold Go and the vehicle steers itself along the arrows), **Tap To Drive**, or **Full Steering**
+- Speed, button size, and which vehicles are in the garage
+- Wake The Town, Reset Stars
+
+The lock survives a page reload. The last minute of play turns the sky to sunset as a warning.
+
+Keyboard: arrow keys or WASD to drive, Space for the action button. The keyboard always steers by hand, whatever control mode is set.
+
+## Run It
+
+```bash
+pnpm install
+pnpm dev            # http://localhost:5173
+```
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Dev server with hot reload |
+| `pnpm test` | Unit tests (road routing, sleep timer, saved settings) |
+| `pnpm typecheck` | TypeScript, strict |
+| `pnpm build` | Production build into `dist/` |
+| `pnpm build:single` | One self-contained `dist-single/index.html` |
+| `pnpm e2e` | Real-browser test: every vehicle finishes a job, the sleep lock holds, the gate works. Needs Chrome and a prior `pnpm build` |
+| `pnpm start` | Serve `dist/` on `$PORT` (used by Railway) |
+
+`scripts/bootstrap.sh` rebuilds the empty scaffold (folders, `package.json`, configs, dependencies) from nothing.
+
+## Deploy To Railway
+
+`railway.json` is already set up: build with `pnpm build`, serve with `pnpm start`. Create a Railway project from the GitHub repo and generate a domain. No environment variables are needed.
+
+## How It's Built
+
+TypeScript, Vite and three.js. No backend. This is a static site, so it skips the usual Next.js, Fastify and Prisma stack on purpose.
+
+```
+src/
+  main.ts       game loop, driving, jobs, camera, day and night, sleep
+  config.ts     palette, vehicle list, grid constants
+  grid.ts       road lattice maths and routing (pure, unit tested)
+  sleep.ts      play-timer phases (pure, unit tested)
+  settings.ts   saved settings with strict validation (unit tested)
+  town.ts       builds the town: roads, houses, towers, named places
+  vehicles.ts   the eight vehicles and the little traffic cars
+  props.ts      flames, rocks, bins, snow, teddy, kitten, puppy, ducks
+  jobs.ts       one job recipe per vehicle
+  traffic.ts    cars that potter round the grid
+  fx.ts         route arrows, marker, stars, water spray, weather, tilt-shift blur
+  controls.ts   keyboard and on-screen buttons
+  audio.ts      synthesised sound, no audio files
+  ui.ts         title screen, HUD, sleep screen, grown-ups panel
+```
+
+**Adding a vehicle** ("I want a tractor!"): add an entry to `VEHICLES` in `config.ts`, a `case` in `makeVehicle` in `vehicles.ts`, and a `case` in `createJob` in `jobs.ts`. A job is a list of steps; each step is "drive here and hold the button" or "drive over these spots".
+
+## Safety And Privacy Notes
+
+- No network requests at runtime. Fonts are bundled.
+- The only stored data is one `localStorage` key, `tuckaway-town.v1`. It is validated field by field on load; anything unexpected falls back to a default.
+- The driver's name is stripped to letters, digits, spaces, hyphens and apostrophes, capped at 16 characters, and only ever written with `textContent`.
+- The play-time lock is a parenting aid, not a security boundary. Clearing site data resets it.
+- If you put this behind your own server, a strict Content-Security-Policy works: `default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:`.
+
+## Licence
+
+Private. three.js is MIT. Baloo 2 and Nunito are SIL Open Font Licence.
