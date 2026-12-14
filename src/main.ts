@@ -18,7 +18,7 @@ import { mulberry32 } from './rng';
 import { syncProgress } from './cloud';
 import { buzzJobDone, buzzStep } from './haptics';
 import { Sky } from './sky';
-import { Stage } from './stage';
+import { QUALITY_LOWEST, QUALITY_MENU_FLOOR, Stage } from './stage';
 import { renderStickerArt, renderVehicleThumbs } from './portraits';
 import { load, persist } from './settings';
 import { napEnd, phaseFor, wakeLabel } from './sleep';
@@ -679,7 +679,7 @@ function loop(nowMs: number): void {
   update(Math.min(real, 0.1));
   if (++frame % 3 === 0) drawMap();
   if (!renderOn) return;
-  stage.render(real);
+  stage.render(real, mode === 'play' ? QUALITY_LOWEST : QUALITY_MENU_FLOOR);
 }
 
 async function boot(): Promise<void> {

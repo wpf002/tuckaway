@@ -6,9 +6,15 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { PAL } from './config';
 import { TiltShiftShader } from './fx';
 
-/** Full detail, lower resolution, then no blur and smaller shadows. */
+/**
+ * Highest pixel ratio at each quality level. Retina screens step 2x, 1.5x, 1x before losing detail,
+ * then the last level also drops the blur and halves the shadow map.
+ */
+const PIXEL_RATIO_BY_LEVEL = [2, 1.5, 1, 1];
 export const QUALITY_FULL = 0;
-export const QUALITY_LOWEST = 2;
+export const QUALITY_LOWEST = PIXEL_RATIO_BY_LEVEL.length - 1;
+/** Menus may drop to 1x but keep the blur that makes the town look like a toy model. */
+export const QUALITY_MENU_FLOOR = QUALITY_LOWEST - 1;
 
 const EXPOSURE = 1.02;
 const FOG_NEAR = 110;
@@ -31,13 +37,12 @@ const HEADLAMP_COLOUR = 0xffe9b0;
 const HEADLAMP_RANGE = 46;
 const HEADLAMP_ANGLE = 0.62;
 const HEADLAMP_PENUMBRA = 0.7;
-const MAX_PIXEL_RATIO = 2;
 const SECOND_TILT_PHASE = 1.3;
 const SECOND_TILT_SATURATION = 1.16;
 /** Tilt-shift blur strength scales with screen height in device pixels. */
 const BLUR_PER_PIXEL = 1 / 82;
-/** A frame slower than this (about 28 fps) counts as slow. */
-const SLOW_FRAME_SECONDS = 0.036;
+/** A frame slower than this (50 fps) counts as slow. iOS holds a struggling page at a steady 30 fps, so the bar must sit above 33 ms frames. */
+const SLOW_FRAME_SECONDS = 0.02;
 /** Seconds of sustained slow frames before quality steps down. */
 const SLOW_BUDGET_SECONDS = 2.5;
 /** Fast frames pay back the slow budget at twice the rate it fills. */
@@ -97,7 +102,7 @@ export class Stage {
   resize(): void {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const pr = this.quality === QUALITY_FULL ? Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO) : 1;
+    const pr = Math.min(window.devicePixelRatio || 1, PIXEL_RATIO_BY_LEVEL[this.quality]!);
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(pr);
@@ -128,9 +133,10 @@ export class Stage {
     this.locked = true;
   }
 
-  render(realSeconds: number): void {
+  /** Draws a frame, and steps quality down after sustained slow frames, but never past `floor`. */
+  render(realSeconds: number, floor: number): void {
     this.composer.render();
-    if (this.locked || this.quality >= QUALITY_LOWEST) return;
+    if (this.locked || this.quality >= floor) return;
     const slow = realSeconds > SLOW_FRAME_SECONDS;
     this.slowFor = slow ? this.slowFor + realSeconds : Math.max(0, this.slowFor - realSeconds * RECOVERY_RATE);
     if (this.slowFor > SLOW_BUDGET_SECONDS) {

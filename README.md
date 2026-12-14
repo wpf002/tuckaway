@@ -67,6 +67,8 @@ xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -dest
 - **Haptics** (`src/haptics.ts`): a tap when a job step is done, the success pattern when a job is done. Only the native app buzzes.
 - **iCloud** (`src/cloud.ts`, plugin in `ios/App/App/CapacitorView.swift`): stars and stickers sync through iCloud key-value storage. Both devices keep the higher count; a newer reset wins. Timers and settings stay on each device. Signing needs an Apple team with the iCloud capability for `town.tuckaway.app`.
 - **Battery Saver** (Grown-Ups, Graphics): pins the cheapest graphics (no blur, 1x resolution, smaller shadows) for older iPads.
+- **Quality ladder** (`src/stage.ts`): after 2.5 s of frames slower than 50 fps, the game steps down from 2x to 1.5x to 1x resolution, then drops the blur. Menus stop at 1x with blur. Measured on an iPhone 15 Pro Max: driving settles at 1x with blur and holds 60 fps.
+- **Team**: `2M6M82XKGT`. Xcode needs that Apple account signed in to create the `town.tuckaway.app` profile with iCloud.
 - The app icon is `scripts/icon.svg` rendered at 1024 px with no alpha channel: `qlmanage -t -s 1024 -o <dir> scripts/icon.svg`, then a JPEG round trip with `sips` to drop alpha.
 
 ## Deploy To Railway
