@@ -1,0 +1,15 @@
+{
+  "name": "Tuckaway Town",
+  "short_name": "Tuckaway",
+  "description": "A toy-town driving game for small kids.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#fff6e4",
+  "theme_color": "#bfe3f2",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

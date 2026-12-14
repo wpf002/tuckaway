@@ -1,5 +1,6 @@
 import { VEHICLE_IDS, type VehicleId } from './config';
 import { UNTIL_MORNING } from './sleep';
+import { emptyCounts, sanitizeCounts, type StickerCounts } from './stickers';
 
 export type ControlMode = 'one' | 'tap' | 'full';
 
@@ -19,6 +20,7 @@ export interface Save {
   v: 1;
   settings: Settings;
   stars: number;
+  stickers: StickerCounts;
   usedMs: number;
   asleepUntil: number;
 }
@@ -43,6 +45,7 @@ export function defaults(): Save {
       garage,
     },
     stars: 0,
+    stickers: emptyCounts(),
     usedMs: 0,
     asleepUntil: 0,
   };
@@ -79,6 +82,7 @@ export function sanitize(raw: unknown): Save {
   for (const id of VEHICLE_IDS) if (typeof g[id] === 'boolean') out.garage[id] = g[id] as boolean;
   if (!VEHICLE_IDS.some((id) => out.garage[id])) out.garage.fire = true; // never an empty garage
   d.stars = Math.floor(num(r.stars, 0, 0, 99_999));
+  d.stickers = sanitizeCounts(r.stickers);
   d.usedMs = num(r.usedMs, 0, 0, 24 * 3_600_000);
   d.asleepUntil = num(r.asleepUntil, 0, 0, Number.MAX_SAFE_INTEGER);
   return d;

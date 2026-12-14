@@ -1,6 +1,7 @@
 import { VEHICLES, type VehicleId } from './config';
 import { cleanName, NAP_OPTIONS, PLAY_OPTIONS, type ControlMode, type Save } from './settings';
 import { UNTIL_MORNING } from './sleep';
+import { collectedCount, jobsForVehicle, STICKERS, type StickerId } from './stickers';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -15,11 +16,30 @@ export interface UiHooks {
   onResetStars(): void;
   onGesture(): void;
   isAsleep(): boolean;
+  stickerArt(): Record<StickerId, string>;
+  /** A small click sound for taps that do nothing else. */
+  onTap(): void;
 }
+
+export interface Reward {
+  art: string;
+  cheer: string;
+  sticker: string;
+  isNew: boolean;
+  seconds: number;
+}
+
+const CONFETTI_PIECES = 30;
+const CONFETTI_COLOURS = ['#ff8a3d', '#ffd45e', '#1fa89a', '#e0567a', '#7b8ff0', '#fff6e4'];
+const REWARD_FADE_MS = 320;
+const CONFETTI_ANGLE_JITTER = 0.3;
+const CONFETTI_MIN_REACH_PX = 130;
+const CONFETTI_REACH_SPREAD_PX = 120;
 
 /** Everything that is plain HTML: title screen, HUD, sleep screen, grown-up panel. */
 export class Ui {
   private toastTimer = 0;
+  private rewardTimer = 0;
   private lastJob = '';
   private gateAnswer = 0;
   private gateTyped = '';
@@ -41,6 +61,11 @@ export class Ui {
       });
     }
     $('openGrown').addEventListener('click', () => this.askGrownUp(() => this.openGrown()));
+    $('openBook').addEventListener('click', () => {
+      hooks.onGesture();
+      this.openBook();
+    });
+    $('bookDone').addEventListener('click', () => ($('book').hidden = true));
     $('sleepGrown').addEventListener('click', () => this.askGrownUp(() => this.openGrown()));
     $('gateCancel').addEventListener('click', () => ($('gate').hidden = true));
     $('grownDone').addEventListener('click', () => this.closeGrown());
@@ -62,6 +87,10 @@ export class Ui {
     document.addEventListener('contextmenu', (e) => {
       if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
     });
+    // iOS Safari ignores user-scalable=no, so pinch and double-tap zoom are blocked here.
+    document.addEventListener('gesturestart', (e) => e.preventDefault());
+    document.addEventListener('dblclick', (e) => e.preventDefault());
+    this.buildConfetti();
   }
 
   // ---- title ------------------------------------------------------------
@@ -83,6 +112,14 @@ export class Ui {
       const blurb = document.createElement('small');
       blurb.textContent = v.blurb;
       b.append(img, name, blurb);
+      const jobs = jobsForVehicle(this.save.stickers, v.id);
+      if (jobs > 0) {
+        const badge = document.createElement('i');
+        badge.className = 'vbadge';
+        badge.textContent = String(jobs);
+        badge.setAttribute('aria-label', `${jobs} Jobs Done`);
+        b.append(badge);
+      }
       b.addEventListener('click', () => {
         this.hooks.onGesture();
         this.hooks.onPick(v.id);
@@ -98,6 +135,7 @@ export class Ui {
     $('greeting').textContent = s.kidName ? `${hello}, ${s.kidName}` : hello;
     $('pickLine').textContent = 'Pick A Vehicle';
     $('titleStars').textContent = String(this.save.stars);
+    $('bookCount').textContent = `${collectedCount(this.save.stickers)}/${STICKERS.length}`;
     const chip = $('timeChip');
     if (s.playMinutes <= 0) chip.textContent = 'No Time Limit';
     else {
@@ -169,6 +207,76 @@ export class Ui {
     t.classList.add('is-on');
     window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => t.classList.remove('is-on'), ms);
+  }
+
+  reward(r: Reward): void {
+    const box = $('reward');
+    $<HTMLImageElement>('rewardArt').src = r.art;
+    $('rewardCheer').textContent = r.cheer;
+    $('rewardName').textContent = r.sticker;
+    $('rewardNew').hidden = !r.isNew;
+    box.classList.remove('is-leaving');
+    box.hidden = false;
+    // Restart the CSS animations on every reward.
+    box.classList.remove('is-on');
+    void box.offsetWidth;
+    box.classList.add('is-on');
+    window.clearTimeout(this.rewardTimer);
+    this.rewardTimer = window.setTimeout(() => {
+      box.classList.add('is-leaving');
+      this.rewardTimer = window.setTimeout(() => (box.hidden = true), REWARD_FADE_MS);
+    }, r.seconds * 1000 - REWARD_FADE_MS);
+  }
+  private buildConfetti(): void {
+    const layer = $('confetti');
+    for (let i = 0; i < CONFETTI_PIECES; i++) {
+      const piece = document.createElement('i');
+      const angle = (i / CONFETTI_PIECES) * Math.PI * 2 + Math.random() * CONFETTI_ANGLE_JITTER;
+      const reach = CONFETTI_MIN_REACH_PX + Math.random() * CONFETTI_REACH_SPREAD_PX;
+      piece.style.setProperty('--x', `${Math.cos(angle) * reach}px`);
+      piece.style.setProperty('--y', `${Math.sin(angle) * reach * 0.8 + 60}px`);
+      piece.style.setProperty('--r', `${Math.round(Math.random() * 720 - 360)}deg`);
+      piece.style.setProperty('--c', CONFETTI_COLOURS[i % CONFETTI_COLOURS.length]!);
+      piece.style.setProperty('--d', `${Math.round(Math.random() * 120)}ms`);
+      layer.append(piece);
+    }
+  }
+
+  // ---- sticker book -----------------------------------------------------
+  private openBook(): void {
+    const counts = this.save.stickers;
+    const art = this.hooks.stickerArt();
+    const grid = $('bookGrid');
+    grid.replaceChildren();
+    for (const s of STICKERS) {
+      const have = counts[s.id];
+      const slot = document.createElement('button');
+      slot.type = 'button';
+      slot.className = have > 0 ? 'slot is-got' : 'slot';
+      const img = document.createElement('img');
+      img.src = art[s.id];
+      img.alt = '';
+      img.draggable = false;
+      const label = document.createElement('b');
+      label.textContent = have > 0 ? s.name : (VEHICLES.find((v) => v.id === s.vehicle)?.name ?? '');
+      slot.append(img, label);
+      slot.setAttribute('aria-label', have > 0 ? `${s.name}, ${have} Collected` : `Not Found Yet. Play The ${label.textContent}`);
+      if (have > 1) {
+        const n = document.createElement('i');
+        n.className = 'slot-count';
+        n.textContent = `×${have}`;
+        slot.append(n);
+      }
+      slot.addEventListener('click', () => {
+        this.hooks.onTap();
+        slot.classList.remove('wiggle');
+        void slot.offsetWidth;
+        slot.classList.add('wiggle');
+      });
+      grid.append(slot);
+    }
+    $('bookTally').textContent = `${collectedCount(counts)} Of ${STICKERS.length}`;
+    $('book').hidden = false;
   }
 
   // ---- asleep -----------------------------------------------------------
@@ -311,6 +419,6 @@ export class Ui {
     const wake = $<HTMLButtonElement>('wakeBtn');
     wake.textContent = asleep ? 'Wake The Town' : 'Restart Play Time';
     wake.disabled = !asleep && this.save.usedMs < 1000;
-    $<HTMLButtonElement>('resetStars').disabled = this.save.stars === 0;
+    $<HTMLButtonElement>('resetStars').disabled = this.save.stars === 0 && collectedCount(this.save.stickers) === 0;
   }
 }

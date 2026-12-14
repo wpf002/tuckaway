@@ -93,6 +93,12 @@ describe('saved settings', () => {
     expect(s.stars).toBe(12);
     expect(s.usedMs).toBe(5000);
   });
+  it('keeps sticker counts from older saves and rejects bad ones', () => {
+    expect(sanitize({ stars: 3 }).stickers.kitten).toBe(0);
+    const s = sanitize({ stickers: { kitten: 4, puppy: -2, teddy: 'lots', dragon: 9 } });
+    expect(s.stickers).toMatchObject({ kitten: 4, puppy: 0, teddy: 0 });
+    expect('dragon' in s.stickers).toBe(false);
+  });
   it('strips markup from names and caps the length', () => {
     expect(cleanName('<img src=x onerror=alert(1)>')).toBe('img srcx onerror');
     expect(cleanName("Mary-Jane O'Neil The Third")).toBe("Mary-Jane O'Neil");

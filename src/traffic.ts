@@ -11,10 +11,13 @@ interface Car {
   heading: number;
   pos: THREE.Vector3;
   speed: number;
+  waited: number;
 }
 
 const COLORS = [PAL.lilac, PAL.butter, PAL.raspberry, PAL.teal, PAL.tangerine, PAL.periwinkle];
 const LANE = 1.55;
+/** A car stuck this long behind something turns back, so it can't box the player in for good. */
+export const TURN_AROUND_SECONDS = 2.5;
 
 /** A few toy cars that potter around the road grid and wait politely behind obstacles. */
 export class Traffic {
@@ -25,7 +28,7 @@ export class Traffic {
   constructor(parent: THREE.Object3D, private readonly rng: () => number, count = 6) {
     for (let i = 0; i < count; i++) {
       const a: [number, number] = [Math.floor(rng() * NODES), Math.floor(rng() * NODES)];
-      const car: Car = { model: makeToyCar(COLORS[i % COLORS.length]!), a, b: a, t: 1, heading: 0, pos: new THREE.Vector3(), speed: 5 + rng() * 2.5 };
+      const car: Car = { model: makeToyCar(COLORS[i % COLORS.length]!), a, b: a, t: 1, heading: 0, pos: new THREE.Vector3(), speed: 5 + rng() * 2.5, waited: 0 };
       car.b = this.next(a, a);
       car.t = rng();
       this.place(car, true);
@@ -94,7 +97,12 @@ export class Traffic {
         const dist = Math.hypot(ox, oz);
         if (dist < 5.5 && dist > 0.01 && (ox * fx + oz * fz) / dist > 0.75) blocked = true;
       }
-      if (!blocked) {
+      car.waited = blocked ? car.waited + dt : 0;
+      if (car.waited > TURN_AROUND_SECONDS) {
+        [car.a, car.b] = [car.b, car.a];
+        car.t = 1 - car.t;
+        car.waited = 0;
+      } else if (!blocked) {
         car.t += (car.speed * dt) / 24;
         for (const w of car.model.wheels) w.rotation.x += car.speed * dt * 2;
         if (car.t >= 1) {

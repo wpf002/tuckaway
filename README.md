@@ -4,8 +4,6 @@ A 3D toy-town driving game for small kids. Pick a vehicle, follow the yellow arr
 
 No ads, no purchases, no accounts, no network calls. Everything runs in the browser and settings stay on the device.
 
-Working name. Own take on Mateusz Krawczyński's "Toy Town Rescue" demo.
-
 ## What's In It
 
 | Vehicle | Job |
@@ -26,9 +24,13 @@ Working name. Own take on Mateusz Krawczyński's "Toy Town Rescue" demo.
 - How long the town sleeps afterwards: 30 minutes, 1 hour, or until 6 in the morning
 - Controls: **One Button** (hold Go and the vehicle steers itself along the arrows), **Tap To Drive**, or **Full Steering**
 - Speed, button size, and which vehicles are in the garage
-- Wake The Town, Reset Stars
+- Wake The Town, Reset Stars And Stickers
 
 The lock survives a page reload. The last minute of play turns the sky to sunset as a warning.
+
+**Sticker Book:** every finished job earns a sticker (10 to collect, one or two per vehicle). New stickers pop up with confetti; garage cards show how many jobs each vehicle has done.
+
+**iPhone And iPad:** add it to the Home Screen from Safari's Share menu and it runs full screen, works offline, and keeps clear of the notch and home bar.
 
 Keyboard: arrow keys or WASD to drive, Space for the action button. The keyboard always steers by hand, whatever control mode is set.
 
@@ -46,7 +48,8 @@ pnpm dev            # http://localhost:5173
 | `pnpm typecheck` | TypeScript, strict |
 | `pnpm build` | Production build into `dist/` |
 | `pnpm build:single` | One self-contained `dist-single/index.html` |
-| `pnpm e2e` | Real-browser test: every vehicle finishes a job, the sleep lock holds, the gate works. Needs Chrome and a prior `pnpm build` |
+| `pnpm e2e` | Real-browser test: every vehicle finishes a job and earns a sticker, the sleep lock holds, the gate works. Needs Chrome and a prior `pnpm build` |
+| `node scripts/icons.mjs` | Re-render the app icons in `public/icons` from `scripts/icon.svg`. Needs Chrome |
 | `pnpm start` | Serve `dist/` on `$PORT` (used by Railway) |
 
 `scripts/bootstrap.sh` rebuilds the empty scaffold (folders, `package.json`, configs, dependencies) from nothing.
@@ -69,7 +72,11 @@ src/
   town.ts       builds the town: roads, houses, towers, named places
   vehicles.ts   the eight vehicles and the little traffic cars
   props.ts      flames, rocks, bins, snow, teddy, kitten, puppy, ducks
-  jobs.ts       one job recipe per vehicle
+  jobs.ts       one job recipe per vehicle, each naming the sticker it awards
+  stickers.ts   sticker catalogue, awarding and counting (pure, unit tested)
+  portraits.ts  renders vehicle cards and die-cut sticker art
+  sky.ts        clouds, stars and moon
+  minimap.ts    the round map in the corner
   traffic.ts    cars that potter round the grid
   fx.ts         route arrows, marker, stars, water spray, weather, tilt-shift blur
   controls.ts   keyboard and on-screen buttons
@@ -81,8 +88,8 @@ src/
 
 ## Safety And Privacy Notes
 
-- No network requests at runtime. Fonts are bundled.
-- The only stored data is one `localStorage` key, `tuckaway-town.v1`. It is validated field by field on load; anything unexpected falls back to a default.
+- No network requests to other hosts. Fonts are bundled. In production a service worker (`public/sw.js`) caches the game's own files so it plays offline.
+- The only stored data is one `localStorage` key, `tuckaway-town.v1` (settings, stars, sticker counts). It is validated field by field on load; anything unexpected falls back to a default.
 - The driver's name is stripped to letters, digits, spaces, hyphens and apostrophes, capped at 16 characters, and only ever written with `textContent`.
 - The play-time lock is a parenting aid, not a security boundary. Clearing site data resets it.
 - If you put this behind your own server, a strict Content-Security-Policy works: `default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:`.

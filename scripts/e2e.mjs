@@ -64,10 +64,17 @@ try {
       done = (await state()).stars > before;
     }
     check(done, `${id}: one-button driving finishes a job (${sim}s of game time)`);
+    check(await page.isVisible('#reward'), `${id}: finishing a job shows a sticker reward`);
     await snap(`shots/job-${id}.png`);
     await page.click('#toolHome');
     await page.waitForSelector('#title:not([hidden])');
   }
+
+  check((await page.textContent('#bookCount')) === '8/10', 'one new sticker per vehicle lands in the sticker book');
+  await page.click('#openBook');
+  check((await page.locator('.slot.is-got').count()) === 8, 'sticker book shows eight collected stickers');
+  await snap('shots/02-sticker-book.png');
+  await page.click('#bookDone');
 
   // Tools: night, weather, sky camera.
   await page.click('.vcard[data-vehicle="heli"]');

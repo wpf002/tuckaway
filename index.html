@@ -2,7 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tuckaway">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
 <title>Tuckaway Town</title>
 <meta name="claude:search" content="Tuckaway Town is a 3D toy-town driving game for small children. Pick a fire engine, tow truck, ambulance, bin truck, digger, snowplow, helicopter or patrol car, follow yellow arrows to rescue jobs and earn stars. A grown-up sets a play timer; when it runs out the town goes to sleep and the game locks. A kids' rescue vehicle game with parental controls.">
 <meta name="theme-color" content="#bfe3f2">
@@ -25,6 +32,7 @@
   <footer class="title-foot">
     <div class="chip"><svg class="ic star" viewBox="0 0 24 24"><path d="M12 2.6l2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.2l-5.8 3.2 1.3-6.5L2.7 9.4l6.5-.8z"/></svg><b id="titleStars">0</b><span>Stars</span></div>
     <div class="chip" id="timeChip"></div>
+    <button class="btn btn-primary btn-book" id="openBook" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M5 16.5a3 3 0 0 1 3-3h11"/></svg>Stickers<i class="btn-count" id="bookCount">0/10</i></button>
     <button class="btn btn-ghost" id="openGrown" type="button"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Grown-Ups</button>
   </footer>
 </section>
@@ -60,6 +68,26 @@
     </div>
   </div>
   <p class="tap-hint" id="tapHint">Tap Where You Want To Drive</p>
+</div>
+
+<!-- Job reward -->
+<div id="reward" class="reward" hidden aria-live="polite">
+  <div class="confetti" id="confetti" aria-hidden="true"></div>
+  <div class="reward-art"><img id="rewardArt" alt=""><b class="reward-new" id="rewardNew">New Sticker</b></div>
+  <p class="reward-cheer" id="rewardCheer"></p>
+  <p class="reward-name" id="rewardName"></p>
+</div>
+
+<!-- Sticker book -->
+<div id="book" class="modal" hidden>
+  <div class="card book-card" role="dialog" aria-modal="true" aria-labelledby="bookTitle">
+    <header class="book-head">
+      <h3 id="bookTitle">Sticker Book</h3>
+      <span class="book-tally" id="bookTally"></span>
+      <button class="btn btn-primary" id="bookDone" type="button">Done</button>
+    </header>
+    <div class="book-grid" id="bookGrid"></div>
+  </div>
 </div>
 
 <!-- Asleep -->
@@ -100,7 +128,7 @@
       <div class="field"><span>Vehicles In The Garage</span><div class="chips" id="setGarage"></div></div>
       <div class="field row">
         <button class="btn btn-teal" id="wakeBtn" type="button">Wake The Town</button>
-        <button class="btn btn-ghost" id="resetStars" type="button">Reset Stars</button>
+        <button class="btn btn-ghost" id="resetStars" type="button">Reset Stars And Stickers</button>
       </div>
     </div>
   </div>

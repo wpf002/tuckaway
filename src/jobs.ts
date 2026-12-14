@@ -3,6 +3,7 @@ import { PAL, type VehicleId } from './config';
 import type { Spray } from './fx';
 import { bin, drift, duck, flames, flicker, kitten, puppy, rocks, smoke, snowPile, teddy } from './props';
 import { pick } from './rng';
+import type { StickerId } from './stickers';
 import type { Building, RoadSpot, Town } from './town';
 import { makeToyCar, type VehicleModel } from './vehicles';
 
@@ -31,6 +32,8 @@ export interface Step {
 
 export interface Job {
   steps: Step[];
+  /** The sticker a kid earns for finishing this job. */
+  sticker: StickerId;
   update(dt: number, t: number): void;
   dispose(): void;
 }
@@ -102,11 +105,13 @@ export function createJob(ctx: JobCtx): Job {
   };
 
   const steps: Step[] = [];
+  let sticker: StickerId;
 
   switch (ctx.vehicle) {
     case 'fire': {
       const p = roadside(farSpot());
       const isCar = rng() < 0.55;
+      sticker = isCar ? 'car-fire' : 'bin-fire';
       const thing = isCar ? makeToyCar(PAL.lilac).group : bin(PAL.teal);
       thing.position.copy(p);
       thing.rotation.y = rng() * 6;
@@ -136,6 +141,7 @@ export function createJob(ctx: JobCtx): Job {
       break;
     }
     case 'tow': {
+      sticker = 'car-fixed';
       const p = roadside(farSpot());
       const car = makeToyCar(pick(rng, [PAL.butter, PAL.raspberry, PAL.lilac])).group;
       car.position.copy(p);
@@ -174,6 +180,7 @@ export function createJob(ctx: JobCtx): Job {
       break;
     }
     case 'ambulance': {
+      sticker = 'teddy';
       const h = farHouse();
       const p = doorstep(h);
       const ted = teddy();
@@ -212,6 +219,7 @@ export function createJob(ctx: JobCtx): Job {
       break;
     }
     case 'recycle': {
+      sticker = 'bins';
       const first = farSpot(30);
       const rest = town.roadSpots
         .filter((s) => s !== first)
@@ -245,6 +253,7 @@ export function createJob(ctx: JobCtx): Job {
       break;
     }
     case 'digger': {
+      sticker = 'rocks';
       const p = roadside(farSpot(), 1.2);
       const pile = rocks(rng);
       pile.position.copy(p);
@@ -271,6 +280,7 @@ export function createJob(ctx: JobCtx): Job {
       break;
     }
     case 'plow': {
+      sticker = 'snow';
       const far = town.edges.filter((e) => Math.hypot((e.a.x + e.b.x) / 2 - player.pos.x, (e.a.z + e.b.z) / 2 - player.pos.z) > 34);
       const e = pick(rng, far.length ? far : town.edges);
       const spots: Spot[] = [];
@@ -303,6 +313,7 @@ export function createJob(ctx: JobCtx): Job {
       break;
     }
     case 'heli': {
+      sticker = 'kitten';
       const h = farHouse(30);
       const roofY = h.h + h.roof * 0.55;
       const kit = kitten();
@@ -351,6 +362,7 @@ export function createJob(ctx: JobCtx): Job {
     }
     case 'patrol': {
       if (rng() < 0.5) {
+        sticker = 'ducks';
         const f = town.sites.park.front;
         const ducks = [duck(), duck(true), duck(true), duck(true)];
         ducks.forEach((d) => root.add(d));
@@ -374,6 +386,7 @@ export function createJob(ctx: JobCtx): Job {
         });
       } else {
         const p = roadside(farSpot(), 3.3);
+        sticker = 'puppy';
         const pup = puppy();
         pup.position.copy(p).setY(0.12);
         root.add(pup);
@@ -415,6 +428,7 @@ export function createJob(ctx: JobCtx): Job {
 
   return {
     steps,
+    sticker,
     update(dt, t) {
       for (const u of updaters) u(dt, t);
     },

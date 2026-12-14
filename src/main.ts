@@ -11,14 +11,18 @@ import '@fontsource/nunito/latin-700.css';
 import '@fontsource/nunito/latin-800.css';
 import './style.css';
 import { Sfx } from './audio';
+import { drawMinimap } from './minimap';
 import { BOUND, PAL, VEHICLES, type VehicleDef, type VehicleId } from './config';
 import { Input } from './controls';
 import { Beacon, makeZzz, RouteArrows, Spray, StarBurst, TiltShiftShader, Weather, type WeatherKind } from './fx';
 import { clamp, lineAt, onRoad, pointAlong, routePath, type P2 } from './grid';
 import { createJob, type Job, type Step } from './jobs';
 import { mulberry32 } from './rng';
+import { Sky } from './sky';
+import { renderStickerArt, renderVehicleThumbs } from './portraits';
 import { load, persist } from './settings';
 import { napEnd, phaseFor, wakeLabel } from './sleep';
+import { awardSticker, emptyCounts, stickerName, type StickerId } from './stickers';
 import { buildTown } from './town';
 import { Traffic } from './traffic';
 import { Ui, type ToolName } from './ui';
@@ -105,43 +109,7 @@ function resize(): void {
 }
 window.addEventListener('resize', resize);
 
-// ---- sky dressing --------------------------------------------------------
-const clouds = new THREE.Group();
-{
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 1, fog: false, transparent: true, opacity: 0.95 });
-  const rng = mulberry32(42);
-  for (let i = 0; i < 12; i++) {
-    const c = new THREE.Group();
-    const n = 3 + Math.floor(rng() * 3);
-    for (let k = 0; k < n; k++) {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(5 + rng() * 4, 12, 9), m);
-      s.position.set(k * 6 - n * 3, rng() * 2, rng() * 4);
-      s.scale.y = 0.55;
-      c.add(s);
-    }
-    c.position.set((rng() - 0.5) * 520, 62 + rng() * 26, (rng() - 0.5) * 520);
-    clouds.add(c);
-  }
-  scene.add(clouds);
-}
-const starMat = new THREE.PointsMaterial({ color: 0xfff6d8, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
-{
-  const rng = mulberry32(7);
-  const arr = new Float32Array(420 * 3);
-  for (let i = 0; i < 420; i++) {
-    const a = rng() * Math.PI * 2;
-    const e = 0.12 + rng() * 1.3;
-    arr.set([Math.cos(a) * Math.cos(e) * 520, Math.sin(e) * 520, Math.sin(a) * Math.cos(e) * 520], i * 3);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-  const pts = new THREE.Points(g, starMat);
-  pts.frustumCulled = false;
-  scene.add(pts);
-}
-const moonMat = new THREE.MeshBasicMaterial({ color: 0xfff1c2, fog: false, transparent: true, opacity: 0 });
-const moon = new THREE.Mesh(new THREE.SphereGeometry(16, 24, 18), moonMat);
-scene.add(moon);
+const sky3d = new Sky(scene);
 
 // ---- world ---------------------------------------------------------------
 const town = buildTown();
@@ -160,6 +128,7 @@ tapRing.rotation.x = -Math.PI / 2;
 tapRing.visible = false;
 scene.add(tapRing);
 
+const JOB_PAUSE_SECONDS = 2.6;
 const env = { night: 0, nightTarget: 0, userNight: false };
 let mode: Mode = 'title';
 let player: Player | null = null;
@@ -186,36 +155,9 @@ const camGoal = new THREE.Vector3();
 const camLook = new THREE.Vector3();
 const tmp = new THREE.Vector3();
 
-// ---- vehicle portraits for the garage cards ---------------------------------
-function renderThumbs(): Record<VehicleId, string> {
-  const out = {} as Record<VehicleId, string>;
-  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  r.setSize(400, 300, false);
-  r.toneMapping = THREE.NeutralToneMapping;
-  const s = new THREE.Scene();
-  s.add(new THREE.HemisphereLight(0xffffff, 0xd8c8a8, 1.5));
-  const d = new THREE.DirectionalLight(0xffffff, 2.2);
-  d.position.set(5, 9, 7);
-  s.add(d);
-  const cam = new THREE.PerspectiveCamera(26, 4 / 3, 0.1, 100);
-  for (const v of VEHICLES) {
-    const m = makeVehicle(v.id);
-    m.group.rotation.y = 0.75;
-    s.add(m.group);
-    const reach = v.id === 'heli' ? 15.5 : 13.2;
-    cam.position.set(0, reach * 0.34, reach);
-    cam.lookAt(0, v.id === 'heli' ? 1.7 : 1.35, 0);
-    r.render(s, cam);
-    out[v.id] = r.domElement.toDataURL('image/png');
-    s.remove(m.group);
-  }
-  r.dispose();
-  r.forceContextLoss();
-  return out;
-}
-
 // ---- UI wiring -------------------------------------------------------------
 let thumbs = {} as Record<VehicleId, string>;
+let stickerArt = {} as Record<StickerId, string>;
 const ui = new Ui(save, {
   onPick: (id) => startPlay(id),
   onTool: (name) => tool(name),
@@ -225,9 +167,13 @@ const ui = new Ui(save, {
     ui.applySettings();
     ui.buildGarage(thumbs);
   },
+  stickerArt: () => stickerArt,
+  onTap: () => sfx.tap(),
   onWake: () => wake(),
   onResetStars: () => {
     save.stars = 0;
+    save.stickers = emptyCounts();
+    ui.buildGarage(thumbs);
     persist(save);
     ui.setStars(0);
   },
@@ -307,6 +253,7 @@ function clearPlayer(): void {
 function goHome(): void {
   clearPlayer();
   mode = 'title';
+  ui.buildGarage(thumbs);
   ui.show('title');
 }
 function startPlay(id: VehicleId): void {
@@ -560,16 +507,24 @@ function updateJob(dt: number): void {
       sfx.step();
     } else {
       jobDone = true;
-      jobPause = 2.6;
+      jobPause = JOB_PAUSE_SECONDS;
       actionUsable = false;
       save.stars++;
+      const earned = awardSticker(save.stickers, job.sticker);
+      save.stickers = earned.counts;
       persist(save);
       ui.setStars(save.stars, true);
       ui.setProgress(1);
       const name = save.settings.kidName;
       const cheers = ['Well Done', 'Great Driving', 'Nice Work', 'Job Done'];
       const cheer = cheers[save.stars % cheers.length]!;
-      ui.toast(name ? `${cheer}, ${name}!` : `${cheer}!`);
+      ui.reward({
+        art: stickerArt[job.sticker],
+        cheer: name ? `${cheer}, ${name}!` : `${cheer}!`,
+        sticker: stickerName(job.sticker),
+        isNew: earned.isNew,
+        seconds: JOB_PAUSE_SECONDS,
+      });
       ui.setJob(`${cheer}!`, 'Next Job Coming Up');
       ui.setAction(p.def.siren ? 'Siren' : 'Horn', false);
       burst.fire(p.pos);
@@ -696,14 +651,8 @@ function updateEnv(dt: number): void {
   hemi.color.lerpColors(HEMI_DAY, HEMI_NIGHT, n);
   const glow = THREE.MathUtils.smoothstep(n, 0.3, 0.85);
   town.setNight(glow);
-  starMat.opacity = THREE.MathUtils.smoothstep(n, 0.55, 1) * 0.95;
-  moonMat.opacity = THREE.MathUtils.smoothstep(n, 0.5, 0.95);
   headlamp.intensity = player ? glow * 26 : 0;
-  for (const c of clouds.children) {
-    c.position.x += dt * 1.6;
-    if (c.position.x > 280) c.position.x = -280;
-  }
-  moon.position.set(camLook.x - 190, 150, camLook.z - 320);
+  sky3d.update(dt, n, camLook);
 }
 
 function updateCamera(dt: number): void {
@@ -747,58 +696,10 @@ function updateCamera(dt: number): void {
 }
 
 // ---- minimap ---------------------------------------------------------------------
-const mapCanvas = document.getElementById('minimap') as HTMLCanvasElement;
-const map2d = mapCanvas.getContext('2d')!;
-const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
+const minimap = (document.getElementById('minimap') as HTMLCanvasElement).getContext('2d')!;
 function drawMap(): void {
-  const p = player;
-  if (!p || mode !== 'play') return;
-  const g = map2d;
-  const S = 240;
-  const k = S / 2 / 92;
-  const mx = (x: number): number => S / 2 + x * k;
-  g.fillStyle = hex(PAL.grass);
-  g.fillRect(0, 0, S, S);
-  g.strokeStyle = hex(PAL.road);
-  g.lineWidth = 7.5;
-  g.lineCap = 'round';
-  g.beginPath();
-  for (let i = 0; i < 7; i++) {
-    const c = mx(lineAt(i));
-    g.moveTo(c, mx(lineAt(0)));
-    g.lineTo(c, mx(lineAt(6)));
-    g.moveTo(mx(lineAt(0)), c);
-    g.lineTo(mx(lineAt(6)), c);
-  }
-  g.stroke();
-  const st = currentStep();
-  const target = stepTarget(st, p.pos);
-  if (target) {
-    const pulse = 15 + Math.sin(simTime * 6) * 4;
-    g.fillStyle = '#ffdf3a';
-    g.strokeStyle = hex(PAL.ink);
-    g.lineWidth = 5;
-    g.beginPath();
-    g.arc(mx(target.x), mx(target.z), pulse, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-  }
-  g.save();
-  g.translate(mx(p.pos.x), mx(p.pos.z));
-  g.rotate(-p.heading);
-  g.fillStyle = hex(PAL.tangerine);
-  g.strokeStyle = '#ffffff';
-  g.lineWidth = 6;
-  g.lineJoin = 'round';
-  g.beginPath();
-  g.moveTo(0, 22);
-  g.lineTo(15, -15);
-  g.lineTo(0, -7);
-  g.lineTo(-15, -15);
-  g.closePath();
-  g.stroke();
-  g.fill();
-  g.restore();
+  if (!player || mode !== 'play') return;
+  drawMinimap(minimap, player.pos, player.heading, stepTarget(currentStep(), player.pos), simTime);
 }
 
 // ---- main loop ---------------------------------------------------------------------
@@ -840,15 +741,24 @@ async function boot(): Promise<void> {
   } catch {
     // Fonts are a nicety. System fonts take over if they do not load.
   }
-  thumbs = renderThumbs();
+  thumbs = renderVehicleThumbs();
+  stickerArt = renderStickerArt();
   resize();
+  update(0);
+  // Compile every shader before the loading screen lifts, so the town never pops in over a bare sky.
+  await renderer.compileAsync(scene, camera);
+  composer.render();
   ui.buildGarage(thumbs);
   ui.applySettings();
   ui.setStars(save.stars);
-  ui.show('title');
+  if (mode === 'title') ui.show('title');
   ui.loaded();
   window.addEventListener('pagehide', () => persist(save));
+  last = performance.now();
   requestAnimationFrame(loop);
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch((err: unknown) => console.warn('Offline play unavailable', err));
+  }
 }
 
 // Small hook so the automated browser test can drive the game faster than real time.
