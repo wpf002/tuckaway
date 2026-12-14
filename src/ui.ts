@@ -398,6 +398,7 @@ export class Ui {
       (v) => (s.controls = v),
     );
     this.seg('setSpeed', [[false, 'Gentle'], [true, 'Zippy']] as [boolean, string][], s.zippy, (v) => (s.zippy = v));
+    this.seg('setGraphics', [[false, 'Detailed'], [true, 'Battery Saver']] as [boolean, string][], s.lowPower, (v) => (s.lowPower = v));
     this.seg('setSize', [[false, 'Regular'], [true, 'Big']] as [boolean, string][], s.bigButtons, (v) => (s.bigButtons = v));
     const chips = $('setGarage');
     chips.replaceChildren();

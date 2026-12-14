@@ -1,8 +1,5 @@
+import { Capacitor } from '@capacitor/core';
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import '@fontsource/baloo-2/latin-600.css';
 import '@fontsource/baloo-2/latin-700.css';
 import '@fontsource/baloo-2/latin-800.css';
@@ -14,11 +11,14 @@ import { Sfx } from './audio';
 import { drawMinimap } from './minimap';
 import { BOUND, PAL, VEHICLES, type VehicleDef, type VehicleId } from './config';
 import { Input } from './controls';
-import { Beacon, makeZzz, RouteArrows, Spray, StarBurst, TiltShiftShader, Weather, type WeatherKind } from './fx';
+import { Beacon, makeZzz, RouteArrows, Spray, StarBurst, Weather, type WeatherKind } from './fx';
 import { clamp, lineAt, onRoad, pointAlong, routePath, type P2 } from './grid';
 import { createJob, type Job, type Step } from './jobs';
 import { mulberry32 } from './rng';
+import { syncProgress } from './cloud';
+import { buzzJobDone, buzzStep } from './haptics';
 import { Sky } from './sky';
+import { Stage } from './stage';
 import { renderStickerArt, renderVehicleThumbs } from './portraits';
 import { load, persist } from './settings';
 import { napEnd, phaseFor, wakeLabel } from './sleep';
@@ -48,65 +48,11 @@ input.onFirstGesture = () => sfx.unlock();
 
 // ---- renderer, scene, lights ---------------------------------------------
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 1.02;
-
-const scene = new THREE.Scene();
-const sky = new THREE.Color(PAL.skyDay);
-scene.background = sky;
-scene.fog = new THREE.Fog(sky, 110, 360);
-const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 700);
-camera.position.set(0, 60, 110);
-
-const hemi = new THREE.HemisphereLight(0xffffff, 0xeadfc2, 1.75);
-const sun = new THREE.DirectionalLight(0xfff0d2, 2.3);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -62;
-sun.shadow.camera.right = 62;
-sun.shadow.camera.top = 62;
-sun.shadow.camera.bottom = -62;
-sun.shadow.camera.near = 1;
-sun.shadow.camera.far = 260;
-sun.shadow.bias = -0.0005;
-sun.shadow.normalBias = 0.05;
-const headlamp = new THREE.SpotLight(0xffe9b0, 0, 46, 0.62, 0.7, 1);
-scene.add(hemi, sun, sun.target, headlamp, headlamp.target);
-
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType }));
-composer.addPass(new RenderPass(scene, camera));
-const tilts = [new ShaderPass(TiltShiftShader), new ShaderPass(TiltShiftShader)];
-tilts[0]!.uniforms.uPhase!.value = 0;
-tilts[1]!.uniforms.uPhase!.value = 1.3;
-tilts[1]!.uniforms.uSaturation!.value = 1.16;
-for (const t of tilts) composer.addPass(t);
-composer.addPass(new OutputPass());
-
-let quality = 0; // 0 full, 1 lower resolution, 2 no blur and smaller shadows
-let qualityLocked = !!(window as unknown as { __TUCKAWAY_LOCK_QUALITY?: boolean }).__TUCKAWAY_LOCK_QUALITY;
-function resize(): void {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  const pr = quality === 0 ? Math.min(window.devicePixelRatio || 1, 2) : 1;
-  renderer.setPixelRatio(pr);
-  renderer.setSize(w, h, false);
-  composer.setPixelRatio(pr);
-  composer.setSize(w, h);
-  for (const t of tilts) {
-    (t.uniforms.uTexel!.value as THREE.Vector2).set(1 / (w * pr), 1 / (h * pr));
-    t.uniforms.uStrength!.value = (h * pr) / 82;
-  }
-  // On slow devices keep one cheap pass for colour and drop the blur.
-  tilts[0]!.enabled = quality < 2;
-  if (quality >= 2) tilts[1]!.uniforms.uStrength!.value = 0;
-  camera.aspect = w / h;
-  // Pull back a little on tall, narrow screens so the road ahead stays in view.
-  camera.fov = w / h < 1 ? 50 : 36;
-  camera.updateProjectionMatrix();
-}
+const stage = new Stage(canvas);
+const { renderer, scene, camera, hemi, sun, headlamp, composer, tilts, skyColour: sky } = stage;
+if ((window as unknown as { __TUCKAWAY_LOCK_QUALITY?: boolean }).__TUCKAWAY_LOCK_QUALITY) stage.lockQuality();
+stage.setLowPower(save.settings.lowPower);
+const resize = (): void => stage.resize();
 window.addEventListener('resize', resize);
 
 const sky3d = new Sky(scene);
@@ -166,6 +112,7 @@ const ui = new Ui(save, {
     sfx.setEnabled(save.settings.sound);
     ui.applySettings();
     ui.buildGarage(thumbs);
+    stage.setLowPower(save.settings.lowPower);
   },
   stickerArt: () => stickerArt,
   onTap: () => sfx.tap(),
@@ -173,9 +120,11 @@ const ui = new Ui(save, {
   onResetStars: () => {
     save.stars = 0;
     save.stickers = emptyCounts();
+    save.resetAt = Date.now();
     ui.buildGarage(thumbs);
     persist(save);
     ui.setStars(0);
+    cloudSync();
   },
   onGesture: () => sfx.unlock(),
   isAsleep: () => mode === 'asleep',
@@ -505,6 +454,7 @@ function updateJob(dt: number): void {
     pathAge = 1;
     if (stepIndex < job.steps.length) {
       sfx.step();
+      buzzStep();
     } else {
       jobDone = true;
       jobPause = JOB_PAUSE_SECONDS;
@@ -529,6 +479,8 @@ function updateJob(dt: number): void {
       ui.setAction(p.def.siren ? 'Siren' : 'Horn', false);
       burst.fire(p.pos);
       sfx.star();
+      buzzJobDone();
+      cloudSync();
       path = null;
     }
   }
@@ -702,9 +654,21 @@ function drawMap(): void {
   drawMinimap(minimap, player.pos, player.heading, stepTarget(currentStep(), player.pos), simTime);
 }
 
+/** Pull in stars and stickers earned on the family's other devices. */
+function cloudSync(): void {
+  syncProgress(save)
+    .then((changed) => {
+      if (!changed) return;
+      persist(save);
+      ui.setStars(save.stars);
+      ui.buildGarage(thumbs);
+      if (mode === 'title') ui.refreshTitle();
+    })
+    .catch((err: unknown) => console.warn('iCloud sync failed', err));
+}
+
 // ---- main loop ---------------------------------------------------------------------
 let last = performance.now();
-let slowFor = 0;
 let renderOn = true;
 let frame = 0;
 function loop(nowMs: number): void {
@@ -715,21 +679,7 @@ function loop(nowMs: number): void {
   update(Math.min(real, 0.1));
   if (++frame % 3 === 0) drawMap();
   if (!renderOn) return;
-  composer.render();
-  // Step quality down on devices that cannot keep up.
-  if (!qualityLocked && quality < 2) {
-    slowFor = real > 0.036 ? slowFor + real : Math.max(0, slowFor - real * 2);
-    if (slowFor > 2.5) {
-      quality++;
-      slowFor = 0;
-      if (quality === 2) {
-        sun.shadow.mapSize.set(1024, 1024);
-        sun.shadow.map?.dispose();
-        sun.shadow.map = null;
-      }
-      resize();
-    }
-  }
+  stage.render(real);
 }
 
 async function boot(): Promise<void> {
@@ -754,9 +704,14 @@ async function boot(): Promise<void> {
   if (mode === 'title') ui.show('title');
   ui.loaded();
   window.addEventListener('pagehide', () => persist(save));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) cloudSync();
+  });
+  cloudSync();
   last = performance.now();
   requestAnimationFrame(loop);
-  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  // The native app ships its files inside the bundle, so only the web build needs a service worker.
+  if (import.meta.env.PROD && !Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch((err: unknown) => console.warn('Offline play unavailable', err));
   }
 }
@@ -772,7 +727,7 @@ async function boot(): Promise<void> {
     jobDone,
     usedMs: save.usedMs,
     night: env.night,
-    quality,
+    quality: stage.quality,
     gate: ui.gateSolution,
     pos: player ? [player.pos.x, player.pos.y, player.pos.z] : null,
   }),
@@ -790,9 +745,7 @@ async function boot(): Promise<void> {
   setRender: (on: boolean) => {
     renderOn = on;
   },
-  lockQuality: () => {
-    qualityLocked = true;
-  },
+  lockQuality: () => stage.lockQuality(),
   setCamera: (m: 'chase' | 'sky') => {
     camMode = m;
   },

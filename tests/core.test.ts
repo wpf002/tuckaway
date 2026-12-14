@@ -99,6 +99,12 @@ describe('saved settings', () => {
     expect(s.stickers).toMatchObject({ kitten: 4, puppy: 0, teddy: 0 });
     expect('dragon' in s.stickers).toBe(false);
   });
+  it('keeps the battery saver choice and the last reset time', () => {
+    const s = sanitize({ settings: { lowPower: true }, resetAt: 1_700_000_000_000 });
+    expect(s.settings.lowPower).toBe(true);
+    expect(s.resetAt).toBe(1_700_000_000_000);
+    expect(sanitize({ settings: { lowPower: 'yes' }, resetAt: -1 })).toMatchObject({ settings: { lowPower: false }, resetAt: 0 });
+  });
   it('strips markup from names and caps the length', () => {
     expect(cleanName('<img src=x onerror=alert(1)>')).toBe('img srcx onerror');
     expect(cleanName("Mary-Jane O'Neil The Third")).toBe("Mary-Jane O'Neil");

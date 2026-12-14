@@ -13,6 +13,8 @@ export interface Settings {
   bigButtons: boolean;
   zippy: boolean;
   sound: boolean;
+  /** Pins the cheapest graphics for older iPads and longer battery life. */
+  lowPower: boolean;
   garage: Record<VehicleId, boolean>;
 }
 
@@ -23,9 +25,12 @@ export interface Save {
   stickers: StickerCounts;
   usedMs: number;
   asleepUntil: number;
+  /** When stars and stickers were last reset, so an older iCloud copy can't bring them back. */
+  resetAt: number;
 }
 
 const KEY = 'tuckaway-town.v1';
+export const MAX_STARS = 99_999;
 export const PLAY_OPTIONS = [0, 5, 10, 15, 20, 30];
 export const NAP_OPTIONS = [30, 60, UNTIL_MORNING];
 
@@ -42,12 +47,14 @@ export function defaults(): Save {
       bigButtons: false,
       zippy: false,
       sound: true,
+      lowPower: false,
       garage,
     },
     stars: 0,
     stickers: emptyCounts(),
     usedMs: 0,
     asleepUntil: 0,
+    resetAt: 0,
   };
 }
 
@@ -78,13 +85,15 @@ export function sanitize(raw: unknown): Save {
   if (typeof s.bigButtons === 'boolean') out.bigButtons = s.bigButtons;
   if (typeof s.zippy === 'boolean') out.zippy = s.zippy;
   if (typeof s.sound === 'boolean') out.sound = s.sound;
+  if (typeof s.lowPower === 'boolean') out.lowPower = s.lowPower;
   const g = (s.garage && typeof s.garage === 'object' ? s.garage : {}) as Record<string, unknown>;
   for (const id of VEHICLE_IDS) if (typeof g[id] === 'boolean') out.garage[id] = g[id] as boolean;
   if (!VEHICLE_IDS.some((id) => out.garage[id])) out.garage.fire = true; // never an empty garage
-  d.stars = Math.floor(num(r.stars, 0, 0, 99_999));
+  d.stars = Math.floor(num(r.stars, 0, 0, MAX_STARS));
   d.stickers = sanitizeCounts(r.stickers);
   d.usedMs = num(r.usedMs, 0, 0, 24 * 3_600_000);
   d.asleepUntil = num(r.asleepUntil, 0, 0, Number.MAX_SAFE_INTEGER);
+  d.resetAt = num(r.resetAt, 0, 0, Number.MAX_SAFE_INTEGER);
   return d;
 }
 

@@ -50,9 +50,24 @@ pnpm dev            # http://localhost:5173
 | `pnpm build:single` | One self-contained `dist-single/index.html` |
 | `pnpm e2e` | Real-browser test: every vehicle finishes a job and earns a sticker, the sleep lock holds, the gate works. Needs Chrome and a prior `pnpm build` |
 | `node scripts/icons.mjs` | Re-render the app icons in `public/icons` from `scripts/icon.svg`. Needs Chrome |
+| `pnpm ios:sync` | Build the web app and copy it into the iOS project |
+| `pnpm ios:open` | Open the iOS project in Xcode |
 | `pnpm start` | Serve `dist/` on `$PORT` (used by Railway) |
 
 `scripts/bootstrap.sh` rebuilds the empty scaffold (folders, `package.json`, configs, dependencies) from nothing.
+
+## iPad And iPhone App
+
+`ios/` is a Capacitor 9 project that wraps the same web build. Run `pnpm ios:sync`, then `pnpm ios:open` and press Run in Xcode, or build from the command line:
+
+```
+xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPad Pro 13-inch (M5)' build
+```
+
+- **Haptics** (`src/haptics.ts`): a tap when a job step is done, the success pattern when a job is done. Only the native app buzzes.
+- **iCloud** (`src/cloud.ts`, plugin in `ios/App/App/CapacitorView.swift`): stars and stickers sync through iCloud key-value storage. Both devices keep the higher count; a newer reset wins. Timers and settings stay on each device. Signing needs an Apple team with the iCloud capability for `town.tuckaway.app`.
+- **Battery Saver** (Grown-Ups, Graphics): pins the cheapest graphics (no blur, 1x resolution, smaller shadows) for older iPads.
+- The app icon is `scripts/icon.svg` rendered at 1024 px with no alpha channel: `qlmanage -t -s 1024 -o <dir> scripts/icon.svg`, then a JPEG round trip with `sips` to drop alpha.
 
 ## Deploy To Railway
 
@@ -65,6 +80,9 @@ TypeScript, Vite and three.js. No backend. This is a static site, so it skips th
 ```
 src/
   main.ts       game loop, driving, jobs, camera, day and night, sleep
+  stage.ts      renderer, lights, post-processing and the quality ladder
+  cloud.ts      iCloud sync of stars and stickers (merge is pure, unit tested)
+  haptics.ts    native haptic feedback
   config.ts     palette, vehicle list, grid constants
   grid.ts       road lattice maths and routing (pure, unit tested)
   sleep.ts      play-timer phases (pure, unit tested)
@@ -89,7 +107,7 @@ src/
 ## Safety And Privacy Notes
 
 - No network requests to other hosts. Fonts are bundled. In production a service worker (`public/sw.js`) caches the game's own files so it plays offline.
-- The only stored data is one `localStorage` key, `tuckaway-town.v1` (settings, stars, sticker counts). It is validated field by field on load; anything unexpected falls back to a default.
+- The only stored data is one `localStorage` key, `tuckaway-town.v1` (settings, stars, sticker counts). The iOS app also copies stars and sticker counts to the family's iCloud key-value store, nothing else. It is validated field by field on load; anything unexpected falls back to a default.
 - The driver's name is stripped to letters, digits, spaces, hyphens and apostrophes, capped at 16 characters, and only ever written with `textContent`.
 - The play-time lock is a parenting aid, not a security boundary. Clearing site data resets it.
 - If you put this behind your own server, a strict Content-Security-Policy works: `default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:`.
