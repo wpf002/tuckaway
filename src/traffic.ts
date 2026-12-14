@@ -16,6 +16,8 @@ interface Car {
 
 const COLORS = [PAL.lilac, PAL.butter, PAL.raspberry, PAL.teal, PAL.tangerine, PAL.periwinkle];
 const LANE = 1.55;
+const MIN_SPEED = 5;
+const SPEED_SPREAD = 2.5;
 /** A car stuck this long behind something turns back, so it can't box the player in for good. */
 export const TURN_AROUND_SECONDS = 2.5;
 
@@ -28,7 +30,7 @@ export class Traffic {
   constructor(parent: THREE.Object3D, private readonly rng: () => number, count = 6) {
     for (let i = 0; i < count; i++) {
       const a: [number, number] = [Math.floor(rng() * NODES), Math.floor(rng() * NODES)];
-      const car: Car = { model: makeToyCar(COLORS[i % COLORS.length]!), a, b: a, t: 1, heading: 0, pos: new THREE.Vector3(), speed: 5 + rng() * 2.5, waited: 0 };
+      const car: Car = { model: makeToyCar(COLORS[i % COLORS.length]!), a, b: a, t: 1, heading: 0, pos: new THREE.Vector3(), speed: MIN_SPEED + rng() * SPEED_SPREAD, waited: 0 };
       car.b = this.next(a, a);
       car.t = rng();
       this.place(car, true);
