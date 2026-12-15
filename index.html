@@ -17,7 +17,7 @@
 </head>
 <body>
 <canvas id="scene" aria-label="Tuckaway Town"></canvas>
-<div id="loading" class="loading"><div class="loading-dot"></div><p>Waking Up The Town</p></div>
+<div id="loading" class="loading"><p class="wordmark loading-mark">Tuckaway <span class="wm-b">Town</span></p><div class="loading-dots" aria-hidden="true"><i></i><i></i><i></i></div><p>Waking Up The Town</p></div>
 
 <!-- Title -->
 <section id="title" class="screen" hidden>
@@ -29,11 +29,12 @@
     <p class="pick" id="pickLine">Pick A Vehicle</p>
     <div class="garage" id="garage"></div>
   </div>
-  <footer class="title-foot">
-    <div class="chip"><svg class="ic star" viewBox="0 0 24 24"><path d="M12 2.6l2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.2l-5.8 3.2 1.3-6.5L2.7 9.4l6.5-.8z"/></svg><b id="titleStars">0</b><span>Stars</span></div>
-    <div class="chip" id="timeChip"></div>
+  <footer class="dock">
+    <div class="dock-stat"><svg class="ic star" viewBox="0 0 24 24"><path d="M12 2.6l2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.2l-5.8 3.2 1.3-6.5L2.7 9.4l6.5-.8z"/></svg><b id="titleStars">0</b><span>Stars</span></div>
+    <div class="dock-stat" id="timeChip"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg><b id="timeLeft"></b><span id="timeLabel"></span></div>
+    <span class="dock-gap" aria-hidden="true"></span>
     <button class="btn btn-primary btn-book" id="openBook" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M5 16.5a3 3 0 0 1 3-3h11"/></svg>Stickers<i class="btn-count" id="bookCount">0/10</i></button>
-    <button class="btn btn-ghost" id="openGrown" type="button"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Grown-Ups</button>
+    <button class="btn btn-quiet" id="openGrown" type="button"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Grown-Ups</button>
   </footer>
 </section>
 
@@ -47,10 +48,12 @@
       <i class="job-bar"><i id="jobBar"></i></i>
     </div>
     <div class="tools">
+      <div class="toolbar">
       <button class="tool" id="toolWeather" type="button" aria-label="Change Weather" title="Weather"><svg class="ic" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.96A5.5 5.5 0 0 0 7.1 9.1 4.5 4.5 0 0 0 7 18z"/></svg></button>
       <button class="tool" id="toolTime" type="button" aria-label="Day Or Night" title="Day Or Night"><svg class="ic" viewBox="0 0 24 24"><path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z"/></svg></button>
       <button class="tool" id="toolCamera" type="button" aria-label="Change View" title="View"><svg class="ic" viewBox="0 0 24 24"><path d="M4 8.5h3l1.5-2.5h7L17 8.5h3v10H4z"/><circle cx="12" cy="13" r="3.2"/></svg></button>
       <button class="tool" id="toolSound" type="button" aria-label="Sound" title="Sound"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg></button>
+      </div>
       <button class="tool tool-home" id="toolHome" type="button" aria-label="Back To The Garage" title="Garage"><svg class="ic" viewBox="0 0 24 24"><path d="M3.5 11.5L12 4l8.5 7.5"/><path d="M6 10.5V20h12v-9.5"/></svg></button>
     </div>
   </div>

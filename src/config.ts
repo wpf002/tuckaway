@@ -60,17 +60,19 @@ export interface VehicleDef {
   home: SiteId;
   flies?: boolean;
   siren?: boolean;
+  /** Signature paint, used to tint its garage card and the HUD while driving it. */
+  colour: string;
 }
 
 export const VEHICLES: VehicleDef[] = [
-  { id: 'fire', name: 'Fire Engine', blurb: 'Puts Out Fires', home: 'fire', siren: true },
-  { id: 'tow', name: 'Tow Truck', blurb: 'Tows Broken Cars', home: 'garage' },
-  { id: 'ambulance', name: 'Ambulance', blurb: 'Helps Sick Teddies', home: 'clinic', siren: true },
-  { id: 'recycle', name: 'Bin Truck', blurb: 'Empties The Bins', home: 'depot' },
-  { id: 'digger', name: 'Digger', blurb: 'Clears The Rocks', home: 'school' },
-  { id: 'plow', name: 'Snowplow', blurb: 'Clears The Snow', home: 'depot' },
-  { id: 'heli', name: 'Helicopter', blurb: 'Rescues Kittens', home: 'helipad', flies: true },
-  { id: 'patrol', name: 'Patrol Car', blurb: 'Helps Ducks Cross', home: 'patrol', siren: true },
+  { id: 'fire', name: 'Fire Engine', blurb: 'Puts Out Fires', home: 'fire', siren: true, colour: '#e8473f' },
+  { id: 'tow', name: 'Tow Truck', blurb: 'Tows Broken Cars', home: 'garage', colour: '#f07a2a' },
+  { id: 'ambulance', name: 'Ambulance', blurb: 'Helps Sick Teddies', home: 'clinic', siren: true, colour: '#e0567a' },
+  { id: 'recycle', name: 'Bin Truck', blurb: 'Empties The Bins', home: 'depot', colour: '#3f9e54' },
+  { id: 'digger', name: 'Digger', blurb: 'Clears The Rocks', home: 'school', colour: '#e5a823' },
+  { id: 'plow', name: 'Snowplow', blurb: 'Clears The Snow', home: 'depot', colour: '#6a7fe6' },
+  { id: 'heli', name: 'Helicopter', blurb: 'Rescues Kittens', home: 'helipad', flies: true, colour: '#1fa89a' },
+  { id: 'patrol', name: 'Patrol Car', blurb: 'Helps Ducks Cross', home: 'patrol', siren: true, colour: '#34437a' },
 ];
 
 export const VEHICLE_IDS = VEHICLES.map((v) => v.id);

@@ -226,7 +226,8 @@ function startPlay(id: VehicleId): void {
   input.enabled = true;
   ui.show('hud');
   ui.setAsleep(false);
-  ui.applySettings(thumbs[id]);
+  ui.applySettings();
+  ui.setVehicle(thumbs[id], def.colour);
   ui.setStars(save.stars);
   sfx.setVehicle(def.id);
   sfx.engine(0);

@@ -103,6 +103,7 @@ export class Ui {
       b.type = 'button';
       b.className = 'vcard';
       b.dataset.vehicle = v.id;
+      b.style.setProperty('--v', v.colour);
       const img = document.createElement('img');
       img.src = thumbs[v.id];
       img.alt = '';
@@ -136,11 +137,13 @@ export class Ui {
     $('pickLine').textContent = 'Pick A Vehicle';
     $('titleStars').textContent = String(this.save.stars);
     $('bookCount').textContent = `${collectedCount(this.save.stickers)}/${STICKERS.length}`;
-    const chip = $('timeChip');
-    if (s.playMinutes <= 0) chip.textContent = 'No Time Limit';
-    else {
+    if (s.playMinutes <= 0) {
+      $('timeLeft').textContent = '';
+      $('timeLabel').textContent = 'No Time Limit';
+    } else {
       const left = Math.max(1, Math.ceil((s.playMinutes * 60_000 - this.save.usedMs) / 60_000));
-      chip.textContent = `${left} ${left === 1 ? 'Minute' : 'Minutes'} Of Play Left`;
+      $('timeLeft').textContent = String(left);
+      $('timeLabel').textContent = left === 1 ? 'Minute Left' : 'Minutes Left';
     }
   }
 
@@ -155,7 +158,12 @@ export class Ui {
   }
 
   // ---- HUD --------------------------------------------------------------
-  applySettings(thumb?: string): void {
+  /** Tint the HUD with the vehicle being driven and show its picture on the job card. */
+  setVehicle(thumb: string, colour: string): void {
+    $<HTMLImageElement>('jobIcon').src = thumb;
+    $('hud').style.setProperty('--v', colour);
+  }
+  applySettings(): void {
     const s = this.save.settings;
     const hud = $('hud');
     hud.classList.toggle('mode-one', s.controls === 'one');
@@ -163,7 +171,6 @@ export class Ui {
     hud.classList.toggle('mode-full', s.controls === 'full');
     hud.classList.toggle('big', s.bigButtons);
     $('toolSound').classList.toggle('is-off', !s.sound);
-    if (thumb) $<HTMLImageElement>('jobIcon').src = thumb;
   }
   setAsleep(on: boolean): void {
     $('hud').classList.toggle('asleep', on);
