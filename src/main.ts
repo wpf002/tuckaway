@@ -11,12 +11,13 @@ import { Sfx } from './audio';
 import { drawMinimap } from './minimap';
 import { BOUND, PAL, VEHICLES, type VehicleDef, type VehicleId } from './config';
 import { Input } from './controls';
+import { decayJolt, joltWobble } from './collide';
 import { Beacon, makeZzz, RouteArrows, Spray, StarBurst, Weather, type WeatherKind } from './fx';
 import { clamp, lineAt, onRoad, pointAlong, routePath, type P2 } from './grid';
 import { createJob, type Job, type Step } from './jobs';
 import { mulberry32 } from './rng';
 import { syncProgress } from './cloud';
-import { buzzJobDone, buzzStep } from './haptics';
+import { buzzBump, buzzJobDone, buzzStep } from './haptics';
 import { Sky } from './sky';
 import { QUALITY_LOWEST, QUALITY_MENU_FLOOR, Stage } from './stage';
 import { renderStickerArt, renderVehicleThumbs } from './portraits';
@@ -39,6 +40,11 @@ interface Player {
 }
 
 type Mode = 'title' | 'play' | 'asleep';
+
+const PLAYER_WIDTH = 2.3;
+const BUMP_HOP = 0.3;
+const BUMP_ROLL = 0.12;
+let playerJolt = 0;
 
 const save = load();
 const sfx = new Sfx();
@@ -222,7 +228,8 @@ function startPlay(id: VehicleId): void {
   ui.setAsleep(false);
   ui.applySettings(thumbs[id]);
   ui.setStars(save.stars);
-  sfx.engine(0, !!def.flies);
+  sfx.setVehicle(def.id);
+  sfx.engine(0);
   nextJob();
 }
 function nextJob(): void {
@@ -274,7 +281,8 @@ function wake(): void {
     if (player.zzz) player.model.group.remove(player.zzz.group);
     player.zzz = null;
     mode = 'play';
-    sfx.engine(0, !!player.def.flies);
+    sfx.setVehicle(player.def.id);
+    sfx.engine(0);
     nextJob();
   } else {
     mode = 'title';
@@ -381,8 +389,14 @@ function drive(dt: number, target: THREE.Vector3 | null, step: Step | null): voi
       }
     };
     for (const c of town.circles) round(c.x, c.z, c.r + 1.2);
-    for (const car of traffic.cars) round(car.pos.x, car.pos.z, 2.6);
+    const bump = traffic.collide(p, p.model.length, PLAYER_WIDTH, dt);
+    if (bump > 0) {
+      playerJolt = Math.max(playerJolt, bump);
+      sfx.bump(bump);
+      buzzBump(bump);
+    }
   }
+  playerJolt = decayJolt(playerJolt, dt);
   p.pos.x = clamp(p.pos.x, -BOUND, BOUND);
   p.pos.z = clamp(p.pos.z, -BOUND, BOUND);
   const alt = flies ? 13 : 0;
@@ -393,13 +407,14 @@ function drive(dt: number, target: THREE.Vector3 | null, step: Step | null): voi
   m.group.rotation.y = p.heading;
   for (const w of m.wheels) w.rotation.x += p.speed * dt * 1.8;
   const k = Math.abs(p.speed) / top;
-  m.body.position.y = Math.sin(simTime * 16) * 0.025 * k;
-  m.body.rotation.z = -steer * k * 0.05;
+  const wobble = joltWobble(playerJolt);
+  m.body.position.y = Math.sin(simTime * 16) * 0.025 * k + Math.abs(wobble) * BUMP_HOP;
+  m.body.rotation.z = -steer * k * 0.05 + wobble * BUMP_ROLL;
   m.body.rotation.x = flies ? k * 0.16 : 0;
   if (m.rotor) m.rotor.rotation.y += dt * 26;
   if (m.tailRotor) m.tailRotor.rotation.x += dt * 30;
   if (m.beacon) m.beacon.material.emissiveIntensity = 0.5 + (Math.sin(simTime * 9) > 0 ? 1.6 : 0) * (k > 0.05 || actionUsable ? 1 : 0.3);
-  sfx.engine(k, flies);
+  sfx.engine(k, p.speed < 0);
 }
 
 function updateJob(dt: number): void {
